@@ -29,7 +29,7 @@ function extractAudio(markup){
   const match=(markup||'').match(/\[\[FEYMI_AUDIO:([^\]]+)\]\]/);
   let url='';
   if(match){try{url=decodeURIComponent(match[1]);}catch{url='';}}
-  return {body:(markup||'').replace(/\[\[FEYMI_AUDIO:[^\]]+\]\]/g,''),url};
+  return {body:(markup||'').replace(/\[\[FEYMI_AUDIO:[^\]]+\]\]/g,''),audioUrl:url==='undefined'?'':url};
 }
 function sanitizeHTML(markup){
   const parsed = new DOMParser().parseFromString(markup || '', 'text/html');
