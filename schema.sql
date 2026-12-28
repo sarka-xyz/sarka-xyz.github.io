@@ -1,5 +1,5 @@
 -- Run this in the Supabase SQL editor after creating your owner account.
--- Replace OWNER-USER-UUID with the UUID shown for your account in Authentication > Users.
+-- Replace d9f7c795-cf1e-4beb-8ed0-8ad86fc77c51 with the UUID shown for your account in Authentication > Users.
 create table if not exists public.journal_posts (
   id uuid primary key default gen_random_uuid(),
   title text not null,
@@ -26,20 +26,20 @@ drop policy if exists "Owner can delete journal entries" on public.journal_posts
 
 create policy "Anyone can read published journal entries"
 on public.journal_posts for select
-using (is_published = true or auth.uid() = 'OWNER-USER-UUID'::uuid);
+using (is_published = true or auth.uid() = 'd9f7c795-cf1e-4beb-8ed0-8ad86fc77c51'::uuid);
 
 create policy "Owner can create journal entries"
 on public.journal_posts for insert to authenticated
-with check (auth.uid() = 'OWNER-USER-UUID'::uuid and author_id = auth.uid());
+with check (auth.uid() = 'd9f7c795-cf1e-4beb-8ed0-8ad86fc77c51'::uuid and author_id = auth.uid());
 
 create policy "Owner can update journal entries"
 on public.journal_posts for update to authenticated
-using (auth.uid() = 'OWNER-USER-UUID'::uuid)
-with check (auth.uid() = 'OWNER-USER-UUID'::uuid and author_id = auth.uid());
+using (auth.uid() = 'd9f7c795-cf1e-4beb-8ed0-8ad86fc77c51'::uuid)
+with check (auth.uid() = 'd9f7c795-cf1e-4beb-8ed0-8ad86fc77c51'::uuid and author_id = auth.uid());
 
 create policy "Owner can delete journal entries"
 on public.journal_posts for delete to authenticated
-using (auth.uid() = 'OWNER-USER-UUID'::uuid);
+using (auth.uid() = 'd9f7c795-cf1e-4beb-8ed0-8ad86fc77c51'::uuid);
 
 create index if not exists journal_posts_public_order
 on public.journal_posts (created_at desc) where is_published = true;
