@@ -46,6 +46,39 @@ function sanitizeHTML(markup){
   for(const child of parsed.body.childNodes) safe.append(copy(child));
   return safe.innerHTML;
 }
+function formatAudioTime(seconds){
+  if(!Number.isFinite(seconds))return '0:00';
+  const whole=Math.floor(seconds);
+  return `${Math.floor(whole/60)}:${String(whole%60).padStart(2,'0')}`;
+}
+function makeAudioPlayer(url,title){
+  const player=document.createElement('div');player.className='entry-audio-player';
+  const audio=document.createElement('audio');audio.className='audio-source';audio.preload='metadata';audio.src=url;audio.setAttribute('aria-label',`Audio for ${title}`);
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='audio-toggle';toggle.textContent='▶';toggle.setAttribute('aria-label','Play audio');
+  const panel=document.createElement('div');panel.className='audio-panel';
+  const label=document.createElement('div');label.className='audio-label';label.textContent='LISTEN';
+  const controls=document.createElement('div');controls.className='audio-controls';
+  const current=document.createElement('span');current.className='audio-time';current.textContent='0:00';
+  const seek=document.createElement('input');seek.className='audio-seek';seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label',`Seek in audio for ${title}`);
+  const duration=document.createElement('span');duration.className='audio-time';duration.textContent='0:00';
+  controls.append(current,seek,duration);panel.append(label,controls);player.append(audio,toggle,panel);
+  function sync(){
+    const total=Number.isFinite(audio.duration)?audio.duration:0;
+    current.textContent=formatAudioTime(audio.currentTime);
+    duration.textContent=formatAudioTime(total);
+    const progress=total?Math.min(100,audio.currentTime/total*100):0;
+    seek.value=String(total?Math.round(audio.currentTime/total*1000):0);
+    seek.style.setProperty('--audio-progress',`${progress}%`);
+  }
+  toggle.addEventListener('click',()=>{if(audio.paused){audio.play().catch(()=>{label.textContent='AUDIO UNAVAILABLE';});}else audio.pause();});
+  audio.addEventListener('play',()=>{toggle.textContent='Ⅱ';toggle.setAttribute('aria-label','Pause audio');});
+  audio.addEventListener('pause',()=>{toggle.textContent='▶';toggle.setAttribute('aria-label','Play audio');});
+  audio.addEventListener('ended',()=>{audio.currentTime=0;sync();});
+  audio.addEventListener('timeupdate',sync);audio.addEventListener('loadedmetadata',sync);
+  audio.addEventListener('error',()=>{label.textContent='AUDIO UNAVAILABLE';});
+  seek.addEventListener('input',()=>{if(Number.isFinite(audio.duration)){audio.currentTime=(Number(seek.value)/1000)*audio.duration;sync();}});
+  return player;
+}
 function renderPosts(items){
   postList.replaceChildren();
   $('#empty-state').hidden=items.length>0;
@@ -56,7 +89,7 @@ function renderPosts(items){
     const {body:cleanBody,audioUrl}=extractAudio(post.body||'');
     const copy=document.createElement('div');const font=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';copy.className=`post-copy font-${font}`;copy.innerHTML=sanitizeHTML(cleanBody);
     article.append(heading);
-    if(audioUrl){const player=document.createElement('audio');player.className='entry-audio';player.controls=true;player.preload='metadata';player.src=audioUrl;player.setAttribute('aria-label',`Audio for ${post.title}`);article.append(player);}
+    if(audioUrl)article.append(makeAudioPlayer(audioUrl,post.title));
     const sources=[post.image_url,post.image_url_2].filter(Boolean);
     if(sources.length||post.placeholder_images){const media=document.createElement('div');media.className='post-media-set';for(const source of sources){const image=document.createElement('img');image.className='post-media';image.src=source;image.alt='';image.loading='lazy';media.append(image);}for(let n=sources.length;n<(post.placeholder_images||0);n++){const placeholder=document.createElement('div');placeholder.className='post-placeholder';media.append(placeholder);}article.append(media);}
     article.append(copy);postList.append(article);
