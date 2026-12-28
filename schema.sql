@@ -6,6 +6,7 @@ create table if not exists public.journal_posts (
   body text not null,
   image_url text,
   image_url_2 text,
+  font_family text not null default 'default',
   is_published boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -13,6 +14,7 @@ create table if not exists public.journal_posts (
 );
 
 alter table public.journal_posts add column if not exists image_url_2 text;
+alter table public.journal_posts add column if not exists font_family text not null default 'default';
 
 alter table public.journal_posts enable row level security;
 revoke all on public.journal_posts from anon, authenticated;
