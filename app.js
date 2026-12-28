@@ -56,7 +56,7 @@ function renderPosts(items){
 }
 async function loadPublicPosts(){
   if(!supabase){renderPosts(demoPosts);return;}
-  const {data,error}=await supabase.from('journal_posts').select('id,title,body,image_url,image_url_2,created_at,is_published').eq('is_published',true).order('created_at',{ascending:false});
+  const {data,error}=await supabase.from('journal_posts').select('id,title,body,image_url,image_url_2,font_family,created_at,is_published').eq('is_published',true).order('created_at',{ascending:false});
   if(error){$('#empty-state').hidden=false;$('#empty-state').textContent='The journal could not load right now.';return;}
   renderPosts(data||[]);
 }
