@@ -31,6 +31,12 @@ function extractAudio(markup){
   if(match){try{url=decodeURIComponent(match[1]);}catch{url='';}}
   return {body:(markup||'').replace(/\[\[FEYMI_AUDIO:[^\]]+\]\]/g,''),audioUrl:url==='undefined'?'':url};
 }
+function extractPhotoCaptions(markup){
+  const match=(markup||'').match(/\[\[FEYMI_CAPTIONS:([^\]]+)\]\]/);
+  let captions=[];
+  if(match){try{const parsed=JSON.parse(decodeURIComponent(match[1]));if(Array.isArray(parsed))captions=parsed.slice(0,2).map(value=>typeof value==='string'?value:'');}catch{captions=[];}}
+  return {body:(markup||'').replace(/\[\[FEYMI_CAPTIONS:[^\]]+\]\]/g,''),captions};
+}
 function sanitizeHTML(markup){
   const parsed = new DOMParser().parseFromString(markup || '', 'text/html');
   const allowed = new Set(['B','STRONG','I','EM','U','P','DIV','BR','UL','OL','LI']);
@@ -79,6 +85,26 @@ function makeAudioPlayer(url,title){
   seek.addEventListener('input',()=>{if(Number.isFinite(audio.duration)){audio.currentTime=(Number(seek.value)/1000)*audio.duration;sync();}});
   return player;
 }
+let activePhotos=[];let activePhotoIndex=0;
+const photoViewer=$('#photo-viewer');
+function showViewerPhoto(){
+  if(!activePhotos.length)return;
+  const item=activePhotos[activePhotoIndex];
+  $('#photo-viewer-image').src=item.url;
+  $('#photo-viewer-image').alt=item.caption||`Photo ${activePhotoIndex+1} of ${activePhotos.length}`;
+  const caption=$('#photo-viewer-caption');
+  caption.textContent=item.caption||'';caption.hidden=!item.caption;
+  $('#photo-viewer-count').textContent=activePhotos.length>1?`${String(activePhotoIndex+1).padStart(2,'0')} / ${String(activePhotos.length).padStart(2,'0')}`:'';
+  $('#photo-prev').hidden=activePhotos.length<2;$('#photo-next').hidden=activePhotos.length<2;
+}
+function openPhotoViewer(items,index){
+  activePhotos=items;activePhotoIndex=index;showViewerPhoto();photoViewer.showModal();
+}
+$('#photo-close').addEventListener('click',()=>photoViewer.close());
+$('#photo-prev').addEventListener('click',()=>{activePhotoIndex=(activePhotoIndex-1+activePhotos.length)%activePhotos.length;showViewerPhoto();});
+$('#photo-next').addEventListener('click',()=>{activePhotoIndex=(activePhotoIndex+1)%activePhotos.length;showViewerPhoto();});
+photoViewer.addEventListener('keydown',event=>{if(event.key==='ArrowRight'&&activePhotos.length>1){activePhotoIndex=(activePhotoIndex+1)%activePhotos.length;showViewerPhoto();}if(event.key==='ArrowLeft'&&activePhotos.length>1){activePhotoIndex=(activePhotoIndex-1+activePhotos.length)%activePhotos.length;showViewerPhoto();}});
+photoViewer.addEventListener('click',event=>{if(event.target===photoViewer)photoViewer.close();});
 function renderPosts(items){
   postList.replaceChildren();
   $('#empty-state').hidden=items.length>0;
@@ -86,12 +112,12 @@ function renderPosts(items){
     if(index){const divider=document.createElement('div');divider.className='entry-divider';divider.setAttribute('aria-hidden','true');const star=document.createElement('span');star.className='asset-box';const image=document.createElement('img');image.src='assets/Star.svg';image.alt='';star.append(image);divider.append(star);postList.append(divider);}
     const article=document.createElement('article');article.className='post';
     const heading=document.createElement('h2');heading.textContent=post.title;
-    const {body:cleanBody,audioUrl}=extractAudio(post.body||'');
+    const {body:withoutAudio,audioUrl}=extractAudio(post.body||'');const {body:cleanBody,captions}=extractPhotoCaptions(withoutAudio);
     const copy=document.createElement('div');const font=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';copy.className=`post-copy font-${font}`;copy.innerHTML=sanitizeHTML(cleanBody);
     article.append(heading);
     if(audioUrl)article.append(makeAudioPlayer(audioUrl,post.title));
     const sources=[post.image_url,post.image_url_2].filter(Boolean);
-    if(sources.length||post.placeholder_images){const media=document.createElement('div');media.className='post-media-set';for(const source of sources){const image=document.createElement('img');image.className='post-media';image.src=source;image.alt='';image.loading='lazy';media.append(image);}for(let n=sources.length;n<(post.placeholder_images||0);n++){const placeholder=document.createElement('div');placeholder.className='post-placeholder';media.append(placeholder);}article.append(media);}
+    if(sources.length){const photos=sources.map((url,i)=>({url,caption:captions[i]||''}));const media=document.createElement('div');media.className=`post-media-set gallery-count-${photos.length}`;photos.forEach((photo,i)=>{const button=document.createElement('button');button.type='button';button.className=`gallery-photo gallery-photo-${i+1}`;button.setAttribute('aria-label',photo.caption?`Open photo: ${photo.caption}`:`Open photo ${i+1} of ${photos.length}`);const image=document.createElement('img');image.className='post-media';image.src=photo.url;image.alt=photo.caption||'';image.loading='lazy';button.append(image);button.addEventListener('click',()=>openPhotoViewer(photos,i));media.append(button);});article.append(media);}
     article.append(copy);postList.append(article);
   }
 }
@@ -116,13 +142,13 @@ async function loadAdminPosts(){
   if(error){showMessage($('#post-message'),error.message,'error');return;}
   for(const post of data||[]){const button=document.createElement('button');button.type='button';button.className='admin-entry';button.innerHTML='';const title=document.createElement('span');title.textContent=post.title;const status=document.createElement('span');status.textContent=post.is_published?'Published':'Draft';button.append(title,status);button.addEventListener('click',()=>editPost(post,button));list.append(button);}
 }
-function editPost(post,button){const {body:cleanBody,audioUrl}=extractAudio(post.body||'');form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
+function editPost(post,button){const {body:withoutAudio,audioUrl}=extractAudio(post.body||'');const {body:cleanBody,captions}=extractPhotoCaptions(withoutAudio);form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;form.elements.image_caption.value=captions[0]||'';form.elements.image_caption_2.value=captions[1]||'';fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
 async function savePost(publish){
   const formatted=sanitizeHTML(editor.innerHTML);
   const audioUrl=form.elements.audio_url.value.trim();
   if(audioUrl){try{const parsed=new URL(audioUrl);if(parsed.protocol!=='https:')throw new Error('https');}catch{showMessage($('#post-message'),'Use a direct HTTPS audio link.','error');return;}}
   if(!editor.innerText.trim()){showMessage($('#post-message'),'Please write an entry first.','error');return;}
-  const storedBody=audioUrl?`${formatted}[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:formatted;
+  const captions=[form.elements.image_caption.value.trim(),form.elements.image_caption_2.value.trim()];const audioMarker=audioUrl?`[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:'';const captionMarker=captions.some(Boolean)?`[[FEYMI_CAPTIONS:${encodeURIComponent(JSON.stringify(captions))}]]`:'';const storedBody=`${formatted}${audioMarker}${captionMarker}`;
   form.elements.body.value=storedBody;
   if(!form.reportValidity())return;
   const {data:{user}}=await supabase.auth.getUser();
