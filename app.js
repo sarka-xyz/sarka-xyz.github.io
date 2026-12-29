@@ -31,6 +31,12 @@ function extractAudio(markup){
   if(match){try{url=decodeURIComponent(match[1]);}catch{url='';}}
   return {body:(markup||'').replace(/\[\[FEYMI_AUDIO:[^\]]+\]\]/g,''),audioUrl:url==='undefined'?'':url};
 }
+function extractPublishedAt(markup){
+  const match=(markup||'').match(/\[\[FEYMI_PUBLISHED_AT:([^\]]+)\]\]/);
+  let publishedAt='';
+  if(match){try{publishedAt=decodeURIComponent(match[1]);}catch{publishedAt='';}}
+  return {body:(markup||'').replace(/\[\[FEYMI_PUBLISHED_AT:[^\]]+\]\]/g,''),publishedAt};
+}
 function extractPhotoCaptions(markup){
   const match=(markup||'').match(/\[\[FEYMI_CAPTIONS:([^\]]+)\]\]/);
   let captions=[];
@@ -137,9 +143,21 @@ function renderPosts(items){
     if(index){const divider=document.createElement('div');divider.className='entry-divider';divider.setAttribute('aria-hidden','true');const star=document.createElement('span');star.className='asset-box';const image=document.createElement('img');image.src='assets/Star.svg';image.alt='';star.append(image);divider.append(star);postList.append(divider);}
     const article=document.createElement('article');article.className='post';
     const heading=document.createElement('h2');heading.textContent=post.title;
-    const {body:withoutAudio,audioUrl}=extractAudio(post.body||'');const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);
+    const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(post.body||'');const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);
     const copy=document.createElement('div');const font=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';copy.className=`post-copy font-${font}`;copy.innerHTML=sanitizeHTML(cleanBody);
     article.append(heading);
+    const dateValue=publishedAt||post.created_at;
+    if(dateValue){
+      const date=new Date(dateValue);
+      if(!Number.isNaN(date.getTime())){
+        const time=document.createElement('time');
+        time.className='post-date';
+        time.dateTime=date.toISOString();
+        time.textContent=new Intl.DateTimeFormat('en',{day:'numeric',month:'long',year:'numeric'}).format(date);
+        time.setAttribute('aria-label',`Originally published ${time.textContent}`);
+        article.append(time);
+      }
+    }
     if(audioUrl)article.append(makeAudioPlayer(audioUrl,post.title));
     const sources=[post.image_url,post.image_url_2].filter(Boolean);
     if(sources.length){const photos=sources.map((url,i)=>({url,caption:captions[i]||''}));const media=document.createElement('div');media.className=`post-media-set gallery-count-${photos.length}`;photos.forEach((photo,i)=>{const button=document.createElement('button');const layout=layouts[i]||{x:0,y:0,size:100};button.type='button';button.className=`gallery-photo gallery-photo-${i+1}`;button.style.setProperty('--photo-x',`${layout.x}%`);button.style.setProperty('--photo-y',`${layout.y}%`);button.style.setProperty('--photo-scale',String(layout.size/100));button.setAttribute('aria-label',photo.caption?`Open photo: ${photo.caption}`:`Open photo ${i+1} of ${photos.length}`);const image=document.createElement('img');image.className='post-media';image.src=photo.url;image.alt=photo.caption||'';image.loading='lazy';button.append(image);button.addEventListener('click',()=>openPhotoViewer(photos,i));media.append(button);});article.append(media);}
@@ -160,20 +178,21 @@ async function syncSession(){
   loginView.hidden=!!session;adminView.hidden=!session;
   if(session){$('#signed-in-as').textContent=session.user.email;await loadAdminPosts();if(!form.elements.id.value)resetForm();}
 }
-function resetForm(){form.reset();syncLayoutOutputs();form.elements.id.value='';editor.innerHTML='';editor.className='entry-editor font-default';deleteButton.hidden=true;showMessage($('#post-message'),'');document.querySelectorAll('.admin-entry').forEach(button=>button.classList.remove('active'));}
+let activePublishedAt=null;
+function resetForm(){form.reset();activePublishedAt=null;syncLayoutOutputs();form.elements.id.value='';editor.innerHTML='';editor.className='entry-editor font-default';deleteButton.hidden=true;showMessage($('#post-message'),'');document.querySelectorAll('.admin-entry').forEach(button=>button.classList.remove('active'));}
 async function loadAdminPosts(){
   const list=$('#admin-post-list');list.replaceChildren();
   const {data,error}=await supabase.from('journal_posts').select('*').order('updated_at',{ascending:false});
   if(error){showMessage($('#post-message'),error.message,'error');return;}
   for(const post of data||[]){const button=document.createElement('button');button.type='button';button.className='admin-entry';button.innerHTML='';const title=document.createElement('span');title.textContent=post.title;const status=document.createElement('span');status.textContent=post.is_published?'Published':'Draft';button.append(title,status);button.addEventListener('click',()=>editPost(post,button));list.append(button);}
 }
-function editPost(post,button){const {body:withoutAudio,audioUrl}=extractAudio(post.body||'');const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;form.elements.image_caption.value=captions[0]||'';form.elements.image_caption_2.value=captions[1]||'';form.elements.image_x.value=layouts[0].x;form.elements.image_y.value=layouts[0].y;form.elements.image_size.value=layouts[0].size;form.elements.image_2_x.value=layouts[1].x;form.elements.image_2_y.value=layouts[1].y;form.elements.image_2_size.value=layouts[1].size;syncLayoutOutputs();fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
+function editPost(post,button){const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(post.body||'');activePublishedAt=publishedAt||(post.is_published?post.created_at:null);const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;form.elements.image_caption.value=captions[0]||'';form.elements.image_caption_2.value=captions[1]||'';form.elements.image_x.value=layouts[0].x;form.elements.image_y.value=layouts[0].y;form.elements.image_size.value=layouts[0].size;form.elements.image_2_x.value=layouts[1].x;form.elements.image_2_y.value=layouts[1].y;form.elements.image_2_size.value=layouts[1].size;syncLayoutOutputs();fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
 async function savePost(publish){
   const formatted=sanitizeHTML(editor.innerHTML);
   const audioUrl=form.elements.audio_url.value.trim();
   if(audioUrl){try{const parsed=new URL(audioUrl);if(parsed.protocol!=='https:')throw new Error('https');}catch{showMessage($('#post-message'),'Use a direct HTTPS audio link.','error');return;}}
   if(!editor.innerText.trim()){showMessage($('#post-message'),'Please write an entry first.','error');return;}
-  const captions=[form.elements.image_caption.value.trim(),form.elements.image_caption_2.value.trim()];const audioMarker=audioUrl?`[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:'';const captionMarker=captions.some(Boolean)?`[[FEYMI_CAPTIONS:${encodeURIComponent(JSON.stringify(captions))}]]`:'';const layouts=[{x:Number(form.elements.image_x.value),y:Number(form.elements.image_y.value),size:Number(form.elements.image_size.value)},{x:Number(form.elements.image_2_x.value),y:Number(form.elements.image_2_y.value),size:Number(form.elements.image_2_size.value)}];const layoutMarker=layouts.some(layout=>layout.x!==0||layout.y!==0||layout.size!==100)?`[[FEYMI_LAYOUT:${encodeURIComponent(JSON.stringify(layouts))}]]`:'';const storedBody=`${formatted}${audioMarker}${captionMarker}${layoutMarker}`;
+  const captions=[form.elements.image_caption.value.trim(),form.elements.image_caption_2.value.trim()];const audioMarker=audioUrl?`[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:'';const captionMarker=captions.some(Boolean)?`[[FEYMI_CAPTIONS:${encodeURIComponent(JSON.stringify(captions))}]]`:'';const layouts=[{x:Number(form.elements.image_x.value),y:Number(form.elements.image_y.value),size:Number(form.elements.image_size.value)},{x:Number(form.elements.image_2_x.value),y:Number(form.elements.image_2_y.value),size:Number(form.elements.image_2_size.value)}];const layoutMarker=layouts.some(layout=>layout.x!==0||layout.y!==0||layout.size!==100)?`[[FEYMI_LAYOUT:${encodeURIComponent(JSON.stringify(layouts))}]]`:'';const publicationDate=activePublishedAt||(publish?new Date().toISOString():null);const publicationMarker=publicationDate?`[[FEYMI_PUBLISHED_AT:${encodeURIComponent(publicationDate)}]]`:``;const storedBody=`${formatted}${audioMarker}${captionMarker}${layoutMarker}${publicationMarker}`;
   form.elements.body.value=storedBody;
   if(!form.reportValidity())return;
   const {data:{user}}=await supabase.auth.getUser();
@@ -182,6 +201,7 @@ async function savePost(publish){
   const query=id?supabase.from('journal_posts').update(payload).eq('id',id):supabase.from('journal_posts').insert(payload);
   const {error}=await query;
   if(error){showMessage($('#post-message'),error.message,'error');return;}
+  if(publicationDate)activePublishedAt=publicationDate;
   showMessage($('#post-message'),publish?'Published.':'Draft saved.','success');
   await loadAdminPosts();await loadPublicPosts();
 }
