@@ -168,7 +168,28 @@ async function savePost(publish){
   const {error}=await query;
   if(error){showMessage($('#post-message'),error.message,'error');return;}
   showMessage($('#post-message'),publish?'Published.':'Draft saved.','success');
-  await loadAdminPosts();await loadPublicPosts();
+  await loadAdminPosts();await const wordmarkWrap=$('.wordmark-wrap');
+if(wordmarkWrap){
+  let wordmarkVisible=false;
+  let scrollFrame=0;
+  const startTop=wordmarkWrap.getBoundingClientRect().top+window.scrollY;
+  const updateWordmark=()=>{
+    scrollFrame=0;
+    if(!wordmarkVisible)return;
+    const traveled=Math.max(0,startTop-wordmarkWrap.getBoundingClientRect().top);
+    const angle=Math.min(45,(traveled/220)*45);
+    wordmarkWrap.style.setProperty('--wordmark-tilt',`${angle}deg`);
+  };
+  const observer=new IntersectionObserver(([entry])=>{
+    wordmarkVisible=entry.isIntersecting;
+    if(!wordmarkVisible)wordmarkWrap.style.setProperty('--wordmark-tilt','0deg');
+    else updateWordmark();
+  },{threshold:0.01});
+  observer.observe(wordmarkWrap);
+  window.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(updateWordmark);},{passive:true});
+  window.addEventListener('resize',()=>{if(wordmarkVisible)updateWordmark();},{passive:true});
+}
+loadPublicPosts();
 }
 
 $('#open-editor').addEventListener('click',openDialog);
