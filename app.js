@@ -39,12 +39,21 @@ function extractPhotoCaptions(markup){
 }
 function sanitizeHTML(markup){
   const parsed = new DOMParser().parseFromString(markup || '', 'text/html');
-  const allowed = new Set(['B','STRONG','I','EM','U','P','DIV','BR','UL','OL','LI']);
+  const allowed = new Set(['A','B','STRONG','I','EM','U','P','DIV','BR','UL','OL','LI']);
   function copy(node){
     if(node.nodeType===Node.TEXT_NODE) return document.createTextNode(node.textContent);
     if(node.nodeType!==Node.ELEMENT_NODE) return document.createDocumentFragment();
     if(['SCRIPT','STYLE','IFRAME','OBJECT','SVG'].includes(node.tagName)) return document.createDocumentFragment();
-    const output=allowed.has(node.tagName)?document.createElement(node.tagName.toLowerCase()):document.createDocumentFragment();
+    let output=allowed.has(node.tagName)?document.createElement(node.tagName.toLowerCase()):document.createDocumentFragment();
+    if(node.tagName==='A'){
+      try{
+        const href=new URL(node.getAttribute('href')||'',window.location.href);
+        if(['http:','https:','mailto:'].includes(href.protocol)){
+          output.setAttribute('href',href.href);
+          if(href.protocol!=='mailto:'){output.setAttribute('target','_blank');output.setAttribute('rel','noopener noreferrer');}
+        }else output=document.createDocumentFragment();
+      }catch{output=document.createDocumentFragment();}
+    }
     for(const child of node.childNodes) output.append(copy(child));
     return output;
   }
@@ -168,6 +177,21 @@ $('#new-post').addEventListener('click',resetForm);
 fontSelect.addEventListener('change',()=>{editor.className=`entry-editor font-${fontSelect.value}`;editor.focus();});
 document.querySelectorAll('[data-command]').forEach(button=>{button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',()=>{editor.focus();document.execCommand(button.dataset.command,false,null);});});
 deleteButton.addEventListener('click',async()=>{const id=form.elements.id.value;if(!id)return;if(!window.confirm('Delete this entry permanently? This cannot be undone.'))return;const {error}=await supabase.from('journal_posts').delete().eq('id',id);if(error){showMessage($('#post-message'),error.message,'error');return;}resetForm();await loadAdminPosts();await loadPublicPosts();});
+$('#add-link').addEventListener('mousedown',event=>event.preventDefault());
+$('#add-link').addEventListener('click',()=>{
+  const selection=window.getSelection();
+  if(!selection||selection.isCollapsed||!editor.contains(selection.anchorNode)){
+    showMessage($('#post-message'),'Select the words you want to link first.','error');editor.focus();return;
+  }
+  const input=window.prompt('Paste the link for the selected words:');
+  if(!input)return;
+  const value=input.trim();
+  let parsed;
+  try{parsed=new URL(/^(https?:|mailto:)/i.test(value)?value:`https://${value}`);}catch{showMessage($('#post-message'),'Enter a valid web link or email link.','error');return;}
+  if(!['http:','https:','mailto:'].includes(parsed.protocol)){showMessage($('#post-message'),'Enter a valid web link or email link.','error');return;}
+  editor.focus();document.execCommand('createLink',false,parsed.href);
+  showMessage($('#post-message'),'Link added.','success');
+});
 $('#save-draft').addEventListener('click',()=>savePost(false));
 $('#publish-post').addEventListener('click',()=>savePost(true));
 $('#login-form').addEventListener('submit',async(event)=>{event.preventDefault();if(!supabase)return;const data=new FormData(event.currentTarget);const {error}=await supabase.auth.signInWithPassword({email:data.get('email'),password:data.get('password')});if(error){showMessage($('#login-message'),error.message,'error');return;}showMessage($('#login-message'),'');await syncSession();});
