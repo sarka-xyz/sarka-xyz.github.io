@@ -96,3 +96,10 @@ html,body{cursor:url('assets/Cursor-Star.svg') 9 9,auto}
 .post-copy a:hover,.entry-editor a:hover{color:#a7abff}
 .format-tools #add-link{font:600 16px/1 var(--font)}
 .format-tools #add-download-link{font:600 19px/1 var(--font);}
+
+/* Page divider alignment, wordmark motion, and hero descriptor */
+.entry-divider{position:relative;left:calc(50% - 7.471264%);width:100vw;margin-left:-50vw}
+.wordmark-wrap{transform:translateX(-50%) rotate(var(--wordmark-tilt,0deg));transform-origin:50% 50%;transition:transform 900ms cubic-bezier(.2,.72,.22,1);will-change:transform}
+.hero-tagline{position:absolute;z-index:2;top:83%;left:50%;width:max-content;max-width:90%;margin:0;transform:translateX(-50%);font:400 clamp(12px,1.25vw,18px)/1.2 var(--font);letter-spacing:-.1em;text-align:center;white-space:nowrap;color:var(--white)}
+@media(max-width:700px){.hero-tagline{top:83%;font-size:clamp(11px,3vw,14px)}}
+@media(prefers-reduced-motion:reduce){.wordmark-wrap{transition:none}}
