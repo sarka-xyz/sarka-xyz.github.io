@@ -50,7 +50,8 @@ function sanitizeHTML(markup){
         const href=new URL(node.getAttribute('href')||'',window.location.href);
         if(['http:','https:','mailto:'].includes(href.protocol)){
           output.setAttribute('href',href.href);
-          if(href.protocol!=='mailto:'){output.setAttribute('target','_blank');output.setAttribute('rel','noopener noreferrer');}
+          if(node.hasAttribute('download'))output.setAttribute('download',node.getAttribute('download')||'');
+          else if(href.protocol!=='mailto:'){output.setAttribute('target','_blank');output.setAttribute('rel','noopener noreferrer');}
         }else output=document.createDocumentFragment();
       }catch{output=document.createDocumentFragment();}
     }
@@ -191,6 +192,25 @@ $('#add-link').addEventListener('click',()=>{
   if(!['http:','https:','mailto:'].includes(parsed.protocol)){showMessage($('#post-message'),'Enter a valid web link or email link.','error');return;}
   editor.focus();document.execCommand('createLink',false,parsed.href);
   showMessage($('#post-message'),'Link added.','success');
+});
+$('#add-download-link').addEventListener('mousedown',event=>event.preventDefault());
+$('#add-download-link').addEventListener('click',()=>{
+  const selection=window.getSelection();
+  if(!selection||selection.isCollapsed||!editor.contains(selection.anchorNode)){
+    showMessage($('#post-message'),'Select the words you want to use as the download link first.','error');editor.focus();return;
+  }
+  const input=window.prompt('Paste the direct PDF file URL:');
+  if(!input)return;
+  const value=input.trim();
+  let parsed;
+  try{parsed=new URL(/^(https?:)/i.test(value)?value:`https://${value}`);}catch{showMessage($('#post-message'),'Enter a valid PDF URL.','error');return;}
+  if(!['http:','https:'].includes(parsed.protocol)){showMessage($('#post-message'),'Enter a valid PDF URL.','error');return;}
+  editor.focus();document.execCommand('createLink',false,parsed.href);
+  const current=window.getSelection()?.anchorNode;
+  const selectedElement=current?.nodeType===Node.ELEMENT_NODE?current:current?.parentElement;
+  const link=selectedElement?.closest('a');
+  if(link){link.setAttribute('download','');link.removeAttribute('target');link.removeAttribute('rel');}
+  showMessage($('#post-message'),'Download link added.','success');
 });
 $('#save-draft').addEventListener('click',()=>savePost(false));
 $('#publish-post').addEventListener('click',()=>savePost(true));
