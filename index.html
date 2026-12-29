@@ -12,7 +12,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/Star.svg" />
     <link rel="mask-icon" href="assets/Star.svg" color="#ffffff" />
     <link rel="apple-touch-icon" href="assets/Star.svg" />
-    <link rel="stylesheet" href="styles.css?v=photo-gallery-5" />
+    <link rel="stylesheet" href="styles.css?v=photo-gallery-gif-6" />
   </head>
   <body>
     <main class="journal">
@@ -56,9 +56,9 @@
                 <div class="format-tools" role="toolbar" aria-label="Entry formatting"><button type="button" data-command="bold" aria-label="Bold"><b>B</b></button><button type="button" data-command="italic" aria-label="Italic"><i>I</i></button><button type="button" data-command="underline" aria-label="Underline"><u>U</u></button></div>
                 <div id="entry-editor" class="entry-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Entry text"></div>
                 <textarea name="body" hidden></textarea>
-                <label>First photo URL <span>(optional; use a direct image link)</span><input name="image_url" type="url" placeholder="https://…" /></label>
+                <label>First photo or GIF URL <span>(optional; direct .gif links animate)</span><input name="image_url" type="url" placeholder="https://…/image.gif" /></label>
                 <label>First photo caption <span>(optional)</span><input name="image_caption" type="text" placeholder="Caption for the first photo" /></label>
-                <label>Second photo URL <span>(optional; use a direct image link)</span><input name="image_url_2" type="url" placeholder="https://…" /></label>
+                <label>Second photo or GIF URL <span>(optional; direct .gif links animate)</span><input name="image_url_2" type="url" placeholder="https://…/image.gif" /></label>
                 <label>Second photo caption <span>(optional)</span><input name="image_caption_2" type="text" placeholder="Caption for the second photo" /></label>
                 <label>Music URL <span>(optional; direct audio file link)</span><input name="audio_url" type="url" placeholder="https://…/track.mp3" /></label>
                 <div class="post-actions"><button class="danger-button" id="delete-post" type="button" hidden>Delete entry</button><button class="secondary-button" id="save-draft" type="button">Save draft</button><button class="primary-button" id="publish-post" type="button">Publish entry</button></div>
@@ -79,6 +79,6 @@
         <div class="photo-viewer-count" id="photo-viewer-count"></div>
       </dialog>
     </main>
-    <script type="module" src="app.js?v=photo-gallery-5"></script>
+    <script type="module" src="app.js?v=photo-gallery-gif-6"></script>
   </body>
 </html>
