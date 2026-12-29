@@ -12,7 +12,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/Star.svg" />
     <link rel="mask-icon" href="assets/Star.svg" color="#ffffff" />
     <link rel="apple-touch-icon" href="assets/Star.svg" />
-    <link rel="stylesheet" href="styles.css?v=journal-motion-7" />
+    <link rel="stylesheet" href="styles.css?v=entry-photo-layout-8" />
   </head>
   <body>
     <main class="journal">
@@ -59,8 +59,20 @@
                 <textarea name="body" hidden></textarea>
                 <label>First photo or GIF URL <span>(optional; direct .gif links animate)</span><input name="image_url" type="url" placeholder="https://…/image.gif" /></label>
                 <label>First photo caption <span>(optional)</span><input name="image_caption" type="text" placeholder="Caption for the first photo" /></label>
+                <details class="photo-layout-controls">
+                  <summary>First photo position and size</summary>
+                  <label>X — left / right <span data-range-output="image_x">0%</span><input name="image_x" type="range" min="-50" max="50" step="1" value="0" /></label>
+                  <label>Y — up / down <span data-range-output="image_y">0%</span><input name="image_y" type="range" min="-50" max="50" step="1" value="0" /></label>
+                  <label>Size <span data-range-output="image_size">100%</span><input name="image_size" type="range" min="60" max="150" step="1" value="100" /></label>
+                </details>
                 <label>Second photo or GIF URL <span>(optional; direct .gif links animate)</span><input name="image_url_2" type="url" placeholder="https://…/image.gif" /></label>
                 <label>Second photo caption <span>(optional)</span><input name="image_caption_2" type="text" placeholder="Caption for the second photo" /></label>
+                <details class="photo-layout-controls">
+                  <summary>Second photo position and size</summary>
+                  <label>X — left / right <span data-range-output="image_2_x">0%</span><input name="image_2_x" type="range" min="-50" max="50" step="1" value="0" /></label>
+                  <label>Y — up / down <span data-range-output="image_2_y">0%</span><input name="image_2_y" type="range" min="-50" max="50" step="1" value="0" /></label>
+                  <label>Size <span data-range-output="image_2_size">100%</span><input name="image_2_size" type="range" min="60" max="150" step="1" value="100" /></label>
+                </details>
                 <label>Music URL <span>(optional; direct audio file link)</span><input name="audio_url" type="url" placeholder="https://…/track.mp3" /></label>
                 <div class="post-actions"><button class="danger-button" id="delete-post" type="button" hidden>Delete entry</button><button class="secondary-button" id="save-draft" type="button">Save draft</button><button class="primary-button" id="publish-post" type="button">Publish entry</button></div>
                 <div class="form-message" id="post-message" role="status"></div>
@@ -80,6 +92,6 @@
         <div class="photo-viewer-count" id="photo-viewer-count"></div>
       </dialog>
     </main>
-    <script type="module" src="app.js?v=journal-motion-7"></script>
+    <script type="module" src="app.js?v=entry-photo-layout-8"></script>
   </body>
 </html>
