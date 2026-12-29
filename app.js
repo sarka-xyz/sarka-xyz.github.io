@@ -243,22 +243,35 @@ $('#sign-out').addEventListener('click',async()=>{await supabase.auth.signOut();
 const wordmarkWrap=$('.wordmark-wrap');
 if(wordmarkWrap){
   let wordmarkVisible=false;
-  let scrollFrame=0;
+  let targetAngle=0;
+  let currentAngle=0;
+  let animationFrame=0;
   const startTop=wordmarkWrap.getBoundingClientRect().top+window.scrollY;
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const paintAngle=()=>{
+    animationFrame=0;
+    const difference=targetAngle-currentAngle;
+    currentAngle=Math.abs(difference)<0.05?targetAngle:currentAngle+difference*0.22;
+    wordmarkWrap.style.setProperty('--wordmark-tilt',`${currentAngle}deg`);
+    if(Math.abs(targetAngle-currentAngle)>=0.05)animationFrame=requestAnimationFrame(paintAngle);
+  };
   const updateWordmark=()=>{
-    scrollFrame=0;
-    if(!wordmarkVisible)return;
-    const traveled=Math.max(0,startTop-wordmarkWrap.getBoundingClientRect().top);
-    const angle=Math.min(45,(traveled/220)*45);
-    wordmarkWrap.style.setProperty('--wordmark-tilt',`${angle}deg`);
+    if(wordmarkVisible){
+      const traveled=startTop-wordmarkWrap.getBoundingClientRect().top;
+      targetAngle=Math.max(0,Math.min(45,(traveled/220)*45));
+    }else targetAngle=0;
+    if(reducedMotion.matches){
+      currentAngle=targetAngle;
+      wordmarkWrap.style.setProperty('--wordmark-tilt',`${currentAngle}deg`);
+    }else if(!animationFrame)animationFrame=requestAnimationFrame(paintAngle);
   };
   const observer=new IntersectionObserver(([entry])=>{
     wordmarkVisible=entry.isIntersecting;
-    if(!wordmarkVisible)wordmarkWrap.style.setProperty('--wordmark-tilt','0deg');
-    else updateWordmark();
+    updateWordmark();
   },{threshold:0.01});
   observer.observe(wordmarkWrap);
-  window.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(updateWordmark);},{passive:true});
-  window.addEventListener('resize',()=>{if(wordmarkVisible)updateWordmark();},{passive:true});
+  window.addEventListener('scroll',updateWordmark,{passive:true});
+  window.addEventListener('resize',updateWordmark,{passive:true});
+  reducedMotion.addEventListener('change',updateWordmark);
 }
 loadPublicPosts();
