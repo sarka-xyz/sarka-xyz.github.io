@@ -95,3 +95,4 @@ html,body{cursor:url('assets/Cursor-Star.svg') 9 9,auto}
 .post-copy a,.entry-editor a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.14em}
 .post-copy a:hover,.entry-editor a:hover{color:#a7abff}
 .format-tools #add-link{font:600 16px/1 var(--font)}
+.format-tools #add-download-link{font:600 19px/1 var(--font);}
