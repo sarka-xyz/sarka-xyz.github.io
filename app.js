@@ -242,11 +242,11 @@ $('#login-form').addEventListener('submit',async(event)=>{event.preventDefault()
 $('#sign-out').addEventListener('click',async()=>{await supabase.auth.signOut();form.reset();await syncSession();});
 const wordmarkWrap=$('.wordmark-wrap');
 if(wordmarkWrap){
-  let wordmarkVisible=false;
   let targetAngle=0;
   let currentAngle=0;
   let animationFrame=0;
-  const startTop=wordmarkWrap.getBoundingClientRect().top+window.scrollY;
+  const initialScrollY=window.scrollY;
+  const maxScrollForTilt=1800;
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const paintAngle=()=>{
     animationFrame=0;
@@ -256,22 +256,14 @@ if(wordmarkWrap){
     if(Math.abs(targetAngle-currentAngle)>=0.05)animationFrame=requestAnimationFrame(paintAngle);
   };
   const updateWordmark=()=>{
-    if(wordmarkVisible){
-      const traveled=startTop-wordmarkWrap.getBoundingClientRect().top;
-      targetAngle=Math.max(0,Math.min(45,(traveled/220)*45));
-    }else targetAngle=0;
+    const scrolled=window.scrollY-initialScrollY;
+    targetAngle=Math.max(0,Math.min(45,(scrolled/maxScrollForTilt)*45));
     if(reducedMotion.matches){
       currentAngle=targetAngle;
       wordmarkWrap.style.setProperty('--wordmark-tilt',`${currentAngle}deg`);
     }else if(!animationFrame)animationFrame=requestAnimationFrame(paintAngle);
   };
-  const observer=new IntersectionObserver(([entry])=>{
-    wordmarkVisible=entry.isIntersecting;
-    updateWordmark();
-  },{threshold:0.01});
-  observer.observe(wordmarkWrap);
   window.addEventListener('scroll',updateWordmark,{passive:true});
-  window.addEventListener('resize',updateWordmark,{passive:true});
   reducedMotion.addEventListener('change',updateWordmark);
 }
 loadPublicPosts();
