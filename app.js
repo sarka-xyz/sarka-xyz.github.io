@@ -168,28 +168,7 @@ async function savePost(publish){
   const {error}=await query;
   if(error){showMessage($('#post-message'),error.message,'error');return;}
   showMessage($('#post-message'),publish?'Published.':'Draft saved.','success');
-  await loadAdminPosts();await const wordmarkWrap=$('.wordmark-wrap');
-if(wordmarkWrap){
-  let wordmarkVisible=false;
-  let scrollFrame=0;
-  const startTop=wordmarkWrap.getBoundingClientRect().top+window.scrollY;
-  const updateWordmark=()=>{
-    scrollFrame=0;
-    if(!wordmarkVisible)return;
-    const traveled=Math.max(0,startTop-wordmarkWrap.getBoundingClientRect().top);
-    const angle=Math.min(45,(traveled/220)*45);
-    wordmarkWrap.style.setProperty('--wordmark-tilt',`${angle}deg`);
-  };
-  const observer=new IntersectionObserver(([entry])=>{
-    wordmarkVisible=entry.isIntersecting;
-    if(!wordmarkVisible)wordmarkWrap.style.setProperty('--wordmark-tilt','0deg');
-    else updateWordmark();
-  },{threshold:0.01});
-  observer.observe(wordmarkWrap);
-  window.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(updateWordmark);},{passive:true});
-  window.addEventListener('resize',()=>{if(wordmarkVisible)updateWordmark();},{passive:true});
-}
-loadPublicPosts();
+  await loadAdminPosts();await loadPublicPosts();
 }
 
 $('#open-editor').addEventListener('click',openDialog);
@@ -237,4 +216,25 @@ $('#save-draft').addEventListener('click',()=>savePost(false));
 $('#publish-post').addEventListener('click',()=>savePost(true));
 $('#login-form').addEventListener('submit',async(event)=>{event.preventDefault();if(!supabase)return;const data=new FormData(event.currentTarget);const {error}=await supabase.auth.signInWithPassword({email:data.get('email'),password:data.get('password')});if(error){showMessage($('#login-message'),error.message,'error');return;}showMessage($('#login-message'),'');await syncSession();});
 $('#sign-out').addEventListener('click',async()=>{await supabase.auth.signOut();form.reset();await syncSession();});
+const wordmarkWrap=$('.wordmark-wrap');
+if(wordmarkWrap){
+  let wordmarkVisible=false;
+  let scrollFrame=0;
+  const startTop=wordmarkWrap.getBoundingClientRect().top+window.scrollY;
+  const updateWordmark=()=>{
+    scrollFrame=0;
+    if(!wordmarkVisible)return;
+    const traveled=Math.max(0,startTop-wordmarkWrap.getBoundingClientRect().top);
+    const angle=Math.min(45,(traveled/220)*45);
+    wordmarkWrap.style.setProperty('--wordmark-tilt',`${angle}deg`);
+  };
+  const observer=new IntersectionObserver(([entry])=>{
+    wordmarkVisible=entry.isIntersecting;
+    if(!wordmarkVisible)wordmarkWrap.style.setProperty('--wordmark-tilt','0deg');
+    else updateWordmark();
+  },{threshold:0.01});
+  observer.observe(wordmarkWrap);
+  window.addEventListener('scroll',()=>{if(!scrollFrame)scrollFrame=requestAnimationFrame(updateWordmark);},{passive:true});
+  window.addEventListener('resize',()=>{if(wordmarkVisible)updateWordmark();},{passive:true});
+}
 loadPublicPosts();
