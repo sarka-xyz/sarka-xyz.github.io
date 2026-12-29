@@ -66,3 +66,28 @@ input[type="text"],input[type="email"],input[type="password"],input[type="url"],
  .photo-step{top:calc(50% - 21px);width:34px;height:38px}
  .photo-close{top:7px;right:7px}
 }
+
+/* Smaller star pointer and fine line interactive cross */
+html,body{cursor:url('assets/Cursor-Star.svg') 9 9,auto}
+.logo-button,.audio-toggle,.gallery-photo,.photo-close,.photo-step{cursor:url('assets/Cursor-Cross.svg') 12 12,crosshair}
+.gallery-photo{cursor:url('assets/Cursor-Cross.svg') 12 12,crosshair}
+.photo-viewer{width:fit-content;max-width:96vw;padding:36px 42px 28px;border:0;background:transparent}
+.photo-viewer-figure{width:fit-content;max-width:calc(96vw - 84px);margin:0 auto}
+.photo-viewer-figure img{width:auto;height:auto;max-width:calc(96vw - 84px);max-height:76vh}
+.photo-viewer-figure figcaption{padding:9px 0 0}
+.photo-step{top:calc(50% - 1px);width:38px;height:42px;border-radius:0;background:transparent;font-size:0;transform:translateY(-50%)}
+.photo-prev{left:0}.photo-next{right:0}
+.photo-close{top:0;right:0;width:38px;height:36px;border-radius:0;background:transparent;font-size:0}
+.photo-step svg{display:block;width:17px;height:27px}
+.photo-close svg{display:block;width:16px;height:16px}
+.photo-step path,.photo-close path{fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.photo-viewer-count{right:42px;bottom:2px}
+@media(max-width:700px){
+ .photo-viewer{width:fit-content;max-width:100vw;padding:34px 32px 28px}
+ .photo-viewer-figure{max-width:calc(100vw - 64px)}
+ .photo-viewer-figure img{max-width:calc(100vw - 64px);max-height:72vh}
+ .photo-step{width:30px}
+ .photo-step svg{width:14px;height:22px}
+ .photo-close{top:0;right:0}
+ .photo-viewer-count{right:32px}
+}
