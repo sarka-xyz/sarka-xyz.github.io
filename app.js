@@ -221,7 +221,15 @@ async function loadAdminPosts(){
   const {data,error}=await supabase.from('journal_posts').select('*').order('updated_at',{ascending:false});
   if(error){showMessage($('#post-message'),error.message,'error');return;}
   const postNumbers=calculatePostNumbers(data||[]);
-  for(const post of data||[]){post.post_number=postNumbers.get(post.id)||null;const button=document.createElement('button');button.type='button';button.className='admin-entry';button.innerHTML='';const title=document.createElement('span');title.textContent=post.title;const status=document.createElement('span');status.textContent=post.is_published?'Published':'Draft';button.append(title,status);button.addEventListener('click',()=>editPost(post,button));list.append(button);}
+  for(const post of data||[]){
+    post.post_number=postNumbers.get(post.id)||null;
+    const {postNumber}=extractPostNumber(post.body||'');
+    if(post.is_published&&!postNumber&&post.post_number){
+      const numberedBody=`${post.body||''}[[FEYMI_POST_NO:${String(post.post_number).padStart(3,'0')}]]`;
+      const {error:numberSaveError}=await supabase.from('journal_posts').update({body:numberedBody}).eq('id',post.id);
+      if(!numberSaveError)post.body=numberedBody;
+    }
+    const button=document.createElement('button');button.type='button';button.className='admin-entry';button.innerHTML='';const title=document.createElement('span');title.textContent=post.title;const status=document.createElement('span');status.textContent=post.is_published?'Published':'Draft';button.append(title,status);button.addEventListener('click',()=>editPost(post,button));list.append(button);}
 }
 function editPost(post,button){const {body:withoutPostNumber,postNumber}=extractPostNumber(post.body||'');activePostNumber=postNumber||post.post_number||null;const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(withoutPostNumber);activePublishedAt=publishedAt||(post.is_published?post.created_at:null);const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;form.elements.image_caption.value=captions[0]||'';form.elements.image_caption_2.value=captions[1]||'';form.elements.image_x.value=layouts[0].x;form.elements.image_y.value=layouts[0].y;form.elements.image_size.value=layouts[0].size;form.elements.image_2_x.value=layouts[1].x;form.elements.image_2_y.value=layouts[1].y;form.elements.image_2_size.value=layouts[1].size;syncLayoutOutputs();fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
 async function savePost(publish){
