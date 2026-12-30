@@ -37,6 +37,33 @@ function extractPublishedAt(markup){
   if(match){try{publishedAt=decodeURIComponent(match[1]);}catch{publishedAt='';}}
   return {body:(markup||'').replace(/\[\[FEYMI_PUBLISHED_AT:[^\]]+\]\]/g,''),publishedAt};
 }
+function extractPostNumber(markup){
+  const match=(markup||'').match(/\[\[FEYMI_POST_NO:(\d+)\]\]/);
+  return {body:(markup||'').replace(/\[\[FEYMI_POST_NO:\d+\]\]/g,''),postNumber:match?Number(match[1]):null};
+}
+function postTimestamp(post){
+  const {publishedAt}=extractPublishedAt(post.body||'');
+  const timestamp=Date.parse(publishedAt||post.created_at||'');
+  return Number.isFinite(timestamp)?timestamp:0;
+}
+function calculatePostNumbers(items){
+  const oldestFirst=(items||[]).filter(post=>post.is_published).slice().sort((a,b)=>postTimestamp(a)-postTimestamp(b));
+  const numbers=new Map();
+  const used=new Set();
+  for(const post of oldestFirst){
+    const {postNumber}=extractPostNumber(post.body||'');
+    if(Number.isInteger(postNumber)&&postNumber>0){numbers.set(post.id,postNumber);used.add(postNumber);}
+  }
+  let nextNumber=1;
+  for(const post of oldestFirst){
+    if(numbers.has(post.id))continue;
+    while(used.has(nextNumber))nextNumber++;
+    numbers.set(post.id,nextNumber);
+    used.add(nextNumber);
+    nextNumber++;
+  }
+  return numbers;
+}
 function extractPhotoCaptions(markup){
   const match=(markup||'').match(/\[\[FEYMI_CAPTIONS:([^\]]+)\]\]/);
   let captions=[];
@@ -139,7 +166,9 @@ photoViewer.addEventListener('click',event=>{if(event.target===photoViewer)photo
 function renderPosts(items){
   postList.replaceChildren();
   $('#empty-state').hidden=items.length>0;
-  for(const [index,post] of items.entries()){
+  const postNumbers=calculatePostNumbers(items);
+  const newestFirst=[...items].sort((a,b)=>postTimestamp(b)-postTimestamp(a));
+  for(const [index,post] of newestFirst.entries()){
     if(index){const divider=document.createElement('div');divider.className='entry-divider';divider.setAttribute('aria-hidden','true');const star=document.createElement('span');star.className='asset-box';const image=document.createElement('img');image.src='assets/Star.svg';image.alt='';star.append(image);divider.append(star);postList.append(divider);}
     const article=document.createElement('article');article.className='post';
     const heading=document.createElement('h2');heading.textContent=post.title;
@@ -150,12 +179,18 @@ function renderPosts(items){
     if(dateValue){
       const date=new Date(dateValue);
       if(!Number.isNaN(date.getTime())){
+        const meta=document.createElement('p');
+        meta.className='post-meta';
+        const number=document.createElement('span');
+        number.className='post-number';
+        number.textContent=String(postNumbers.get(post.id)||index+1).padStart(3,'0');
         const time=document.createElement('time');
-        time.className='post-date';
         time.dateTime=date.toISOString();
         time.textContent=new Intl.DateTimeFormat('en',{day:'numeric',month:'long',year:'numeric'}).format(date);
         time.setAttribute('aria-label',`Originally published ${time.textContent}`);
-        article.append(time);
+        meta.append(number,document.createTextNode(' '),time);
+        meta.setAttribute('aria-label',`Entry ${number.textContent}, originally published ${time.textContent}`);
+        article.append(meta);
       }
     }
     if(audioUrl)article.append(makeAudioPlayer(audioUrl,post.title));
@@ -179,20 +214,30 @@ async function syncSession(){
   if(session){$('#signed-in-as').textContent=session.user.email;await loadAdminPosts();if(!form.elements.id.value)resetForm();}
 }
 let activePublishedAt=null;
-function resetForm(){form.reset();activePublishedAt=null;syncLayoutOutputs();form.elements.id.value='';editor.innerHTML='';editor.className='entry-editor font-default';deleteButton.hidden=true;showMessage($('#post-message'),'');document.querySelectorAll('.admin-entry').forEach(button=>button.classList.remove('active'));}
+let activePostNumber=null;
+function resetForm(){form.reset();activePublishedAt=null;activePostNumber=null;syncLayoutOutputs();form.elements.id.value='';editor.innerHTML='';editor.className='entry-editor font-default';deleteButton.hidden=true;showMessage($('#post-message'),'');document.querySelectorAll('.admin-entry').forEach(button=>button.classList.remove('active'));}
 async function loadAdminPosts(){
   const list=$('#admin-post-list');list.replaceChildren();
   const {data,error}=await supabase.from('journal_posts').select('*').order('updated_at',{ascending:false});
   if(error){showMessage($('#post-message'),error.message,'error');return;}
-  for(const post of data||[]){const button=document.createElement('button');button.type='button';button.className='admin-entry';button.innerHTML='';const title=document.createElement('span');title.textContent=post.title;const status=document.createElement('span');status.textContent=post.is_published?'Published':'Draft';button.append(title,status);button.addEventListener('click',()=>editPost(post,button));list.append(button);}
+  const postNumbers=calculatePostNumbers(data||[]);
+  for(const post of data||[]){post.post_number=postNumbers.get(post.id)||null;const button=document.createElement('button');button.type='button';button.className='admin-entry';button.innerHTML='';const title=document.createElement('span');title.textContent=post.title;const status=document.createElement('span');status.textContent=post.is_published?'Published':'Draft';button.append(title,status);button.addEventListener('click',()=>editPost(post,button));list.append(button);}
 }
-function editPost(post,button){const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(post.body||'');activePublishedAt=publishedAt||(post.is_published?post.created_at:null);const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;form.elements.image_caption.value=captions[0]||'';form.elements.image_caption_2.value=captions[1]||'';form.elements.image_x.value=layouts[0].x;form.elements.image_y.value=layouts[0].y;form.elements.image_size.value=layouts[0].size;form.elements.image_2_x.value=layouts[1].x;form.elements.image_2_y.value=layouts[1].y;form.elements.image_2_size.value=layouts[1].size;syncLayoutOutputs();fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
+function editPost(post,button){const {body:withoutPostNumber,postNumber}=extractPostNumber(post.body||'');activePostNumber=postNumber||post.post_number||null;const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(withoutPostNumber);activePublishedAt=publishedAt||(post.is_published?post.created_at:null);const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);form.elements.id.value=post.id;form.elements.title.value=post.title;editor.innerHTML=sanitizeHTML(cleanBody);form.elements.audio_url.value=audioUrl;form.elements.image_caption.value=captions[0]||'';form.elements.image_caption_2.value=captions[1]||'';form.elements.image_x.value=layouts[0].x;form.elements.image_y.value=layouts[0].y;form.elements.image_size.value=layouts[0].size;form.elements.image_2_x.value=layouts[1].x;form.elements.image_2_y.value=layouts[1].y;form.elements.image_2_size.value=layouts[1].size;syncLayoutOutputs();fontSelect.value=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';editor.className=`entry-editor font-${fontSelect.value}`;deleteButton.hidden=false;form.elements.image_url.value=post.image_url||'';form.elements.image_url_2.value=post.image_url_2||'';document.querySelectorAll('.admin-entry').forEach(item=>item.classList.remove('active'));button.classList.add('active');showMessage($('#post-message'),'');}
 async function savePost(publish){
   const formatted=sanitizeHTML(editor.innerHTML);
   const audioUrl=form.elements.audio_url.value.trim();
   if(audioUrl){try{const parsed=new URL(audioUrl);if(parsed.protocol!=='https:')throw new Error('https');}catch{showMessage($('#post-message'),'Use a direct HTTPS audio link.','error');return;}}
   if(!editor.innerText.trim()){showMessage($('#post-message'),'Please write an entry first.','error');return;}
-  const captions=[form.elements.image_caption.value.trim(),form.elements.image_caption_2.value.trim()];const audioMarker=audioUrl?`[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:'';const captionMarker=captions.some(Boolean)?`[[FEYMI_CAPTIONS:${encodeURIComponent(JSON.stringify(captions))}]]`:'';const layouts=[{x:Number(form.elements.image_x.value),y:Number(form.elements.image_y.value),size:Number(form.elements.image_size.value)},{x:Number(form.elements.image_2_x.value),y:Number(form.elements.image_2_y.value),size:Number(form.elements.image_2_size.value)}];const layoutMarker=layouts.some(layout=>layout.x!==0||layout.y!==0||layout.size!==100)?`[[FEYMI_LAYOUT:${encodeURIComponent(JSON.stringify(layouts))}]]`:'';const publicationDate=activePublishedAt||(publish?new Date().toISOString():null);const publicationMarker=publicationDate?`[[FEYMI_PUBLISHED_AT:${encodeURIComponent(publicationDate)}]]`:``;const storedBody=`${formatted}${audioMarker}${captionMarker}${layoutMarker}${publicationMarker}`;
+  const captions=[form.elements.image_caption.value.trim(),form.elements.image_caption_2.value.trim()];const audioMarker=audioUrl?`[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:'';const captionMarker=captions.some(Boolean)?`[[FEYMI_CAPTIONS:${encodeURIComponent(JSON.stringify(captions))}]]`:'';const layouts=[{x:Number(form.elements.image_x.value),y:Number(form.elements.image_y.value),size:Number(form.elements.image_size.value)},{x:Number(form.elements.image_2_x.value),y:Number(form.elements.image_2_y.value),size:Number(form.elements.image_2_size.value)}];const layoutMarker=layouts.some(layout=>layout.x!==0||layout.y!==0||layout.size!==100)?`[[FEYMI_LAYOUT:${encodeURIComponent(JSON.stringify(layouts))}]]`:'';let postNumber=activePostNumber;
+  if(publish&&!postNumber){
+    const {data:publishedEntries,error:numberError}=await supabase.from('journal_posts').select('id,body,created_at,is_published').eq('is_published',true);
+    if(numberError){showMessage($('#post-message'),numberError.message,'error');return;}
+    const currentNumbers=calculatePostNumbers(publishedEntries||[]);
+    postNumber=Math.max(0,...currentNumbers.values())+1;
+  }
+  const postNumberMarker=postNumber?`[[FEYMI_POST_NO:${String(postNumber).padStart(3,'0')}]]`:'';
+  const publicationDate=activePublishedAt||(publish?new Date().toISOString():null);const publicationMarker=publicationDate?`[[FEYMI_PUBLISHED_AT:${encodeURIComponent(publicationDate)}]]`:'';const storedBody=`${formatted}${audioMarker}${captionMarker}${layoutMarker}${postNumberMarker}${publicationMarker}`;
   form.elements.body.value=storedBody;
   if(!form.reportValidity())return;
   const {data:{user}}=await supabase.auth.getUser();
@@ -202,6 +247,7 @@ async function savePost(publish){
   const {error}=await query;
   if(error){showMessage($('#post-message'),error.message,'error');return;}
   if(publicationDate)activePublishedAt=publicationDate;
+  if(postNumber)activePostNumber=postNumber;
   showMessage($('#post-message'),publish?'Published.':'Draft saved.','success');
   await loadAdminPosts();await loadPublicPosts();
 }
