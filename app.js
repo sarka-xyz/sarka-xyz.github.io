@@ -172,7 +172,7 @@ function renderPosts(items){
     if(index){const divider=document.createElement('div');divider.className='entry-divider';divider.setAttribute('aria-hidden','true');const star=document.createElement('span');star.className='asset-box';const image=document.createElement('img');image.src='assets/Star.svg';image.alt='';star.append(image);divider.append(star);postList.append(divider);}
     const article=document.createElement('article');article.className='post';
     const heading=document.createElement('h2');heading.textContent=post.title;
-    const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(post.body||'');const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);
+    const {body:withoutPostNumber}=extractPostNumber(post.body||'');const {body:withoutPublishedAt,publishedAt}=extractPublishedAt(withoutPostNumber);const {body:withoutAudio,audioUrl}=extractAudio(withoutPublishedAt);const {body:withoutCaptions,captions}=extractPhotoCaptions(withoutAudio);const {body:cleanBody,layouts}=extractPhotoLayout(withoutCaptions);
     const copy=document.createElement('div');const font=['garamond','iosevka'].includes(post.font_family)?post.font_family:'default';copy.className=`post-copy font-${font}`;copy.innerHTML=sanitizeHTML(cleanBody);
     article.append(heading);
     const dateValue=publishedAt||post.created_at;
