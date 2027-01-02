@@ -12,7 +12,7 @@
     <link rel="icon" type="image/svg+xml" href="assets/Star.svg" />
     <link rel="mask-icon" href="assets/Star.svg" color="#ffffff" />
     <link rel="apple-touch-icon" href="assets/Star.svg" />
-    <link rel="stylesheet" href="styles.css?v=footer-gap-14" />
+    <link rel="stylesheet" href="styles.css?v=inline-images-14" />
   </head>
   <body>
     <main class="journal">
@@ -54,7 +54,7 @@
                 <input type="hidden" name="id" />
                 <label>Title<input name="title" maxlength="120" placeholder="A title for this thought" required /></label>
                 <label>Font<select name="font_family" id="font-family"><option value="default">Inter</option><option value="garamond">EB Garamond</option><option value="iosevka">Iosevka Charon</option></select></label>
-                <div class="format-tools" role="toolbar" aria-label="Entry formatting"><button type="button" data-command="bold" aria-label="Bold"><b>B</b></button><button type="button" data-command="italic" aria-label="Italic"><i>I</i></button><button type="button" data-command="underline" aria-label="Underline"><u>U</u></button><button type="button" id="add-link" aria-label="Add hyperlink" title="Add hyperlink">↗</button><button type="button" id="add-download-link" aria-label="Add download link" title="Add download link">↓</button></div>
+                <div class="format-tools" role="toolbar" aria-label="Entry formatting"><button type="button" data-command="bold" aria-label="Bold"><b>B</b></button><button type="button" data-command="italic" aria-label="Italic"><i>I</i></button><button type="button" data-command="underline" aria-label="Underline"><u>U</u></button><button type="button" id="add-link" aria-label="Add hyperlink" title="Add hyperlink">↗</button><button type="button" id="add-download-link" aria-label="Add download link" title="Add download link">↓</button><button type="button" id="add-inline-image" aria-label="Insert image" title="Insert image">▧</button></div>
                 <div id="entry-editor" class="entry-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Entry text"></div>
                 <textarea name="body" hidden></textarea>
                 <label>First photo or GIF URL <span>(optional; direct .gif links animate)</span><input name="image_url" type="url" placeholder="https://…/image.gif" /></label>
@@ -92,6 +92,6 @@
         <div class="photo-viewer-count" id="photo-viewer-count"></div>
       </dialog>
     </main>
-    <script type="module" src="app.js?v=entry-numbers-13"></script>
+    <script type="module" src="app.js?v=inline-images-14"></script>
   </body>
 </html>
