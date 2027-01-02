@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Soft Signal</title>
+  <style>
+    :root{color-scheme:light;--ink:#131313;--line:#d8d8d5;--paper:#fff;--muted:#777a78}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif;min-height:100vh}
+    .page{max-width:1450px;margin:0 auto;padding:58px 42px 44px}.title{display:flex;align-items:center;gap:11px;font-size:20px;line-height:1;margin:0 0 24px;font-weight:500;letter-spacing:-.03em}.title:before{content:'';display:block;width:15px;height:15px;border:1px solid #111;border-radius:50% 50% 50% 16%;transform:rotate(-26deg);background:conic-gradient(from 25deg,#111,#fff,#111,#fff,#111);box-shadow:0 0 0 4px #f1f1ef}
+    .layout{display:grid;grid-template-columns:minmax(320px,.98fr) minmax(420px,1fr);gap:54px;align-items:start}.left{min-width:0}.input{display:block;width:100%;height:430px;resize:vertical;border:1px solid #d5d5d5;border-radius:22px;background:#fff;padding:25px 26px;font:16px/1.5 Arial,Helvetica,sans-serif;color:#171717;outline:none;transition:border-color .2s,box-shadow .2s}.input:focus{box-shadow:0 0 0 3px rgba(0,0,0,.08);border-color:#111}.input::placeholder{color:#969996}
+    .buttons{display:flex;gap:10px;margin-top:23px}.button{height:44px;padding:0 19px;border:0;border-radius:6px;background:#111;color:#fff;font:500 13px Arial,Helvetica,sans-serif;cursor:pointer;transition:background .15s,transform .15s,border-color .15s}.button:hover{background:#333}.button:active{transform:translateY(1px)}.button.generate{flex:1;background:#111}.button.generate:hover{background:#333}.button.save{background:#fff;color:#111;border:1px solid #aaa}.button.save:hover{background:#f2f2f2;border-color:#777}
+    .right{min-width:0}.art{width:100%;aspect-ratio:1/1;border:1px solid #dededb;background:#fff;display:block}
+    @media(max-width:900px){.page{padding:34px 24px}.layout{grid-template-columns:1fr;gap:32px}.input{height:270px}.right{grid-row:1}.art{max-height:70vw}.title{margin-bottom:20px}}
+    @media(max-width:520px){.page{padding:24px 16px}.layout{gap:26px}.input{height:230px;padding:19px}.buttons{margin-top:19px}.button{padding:0 13px}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="title">Soft Signal</h1>
+    <div class="layout">
+      <section class="left" aria-label="Text input and actions">
+        <textarea class="input" id="words" maxlength="2400" placeholder="Type your text" aria-label="Text to translate"></textarea>
+        <div class="buttons"><button class="button generate" id="make" type="button">Generate</button><button class="button save" id="save" type="button">Save 2K PNG</button></div>
+      </section>
+      <section class="right" aria-label="Generated image"><canvas id="image" class="art" width="2000" height="2000"></canvas></section>
+    </div>
+  </main>
+  <script>
+    const W=2000,H=2000,canvas=document.querySelector('#image'),ctx=canvas.getContext('2d',{alpha:false}),input=document.querySelector('#words');
+    const palettes=[['#f0064d','#ffb7c9','#151515','#fffdf8'],['#0757f8','#a9c8ff','#111318','#fff'],['#00a978','#a9f0d1','#161616','#fffefa'],['#ffc400','#ffed9a','#202020','#fff'],['#9a31ee','#dcb5ff','#141414','#fffdf8'],['#ff5a14','#ffc09a','#151515','#fffefa'],['#f8f7f0','#d5d6d2','#080a0c','#fff'],['#e522be','#f5b5e5','#111','#fffdf8']];
+    const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'});
+    const graphemes=s=>[...segmenter.segment(s)].map(part=>part.segment);
+    let alignment='center',lineHeightFactor=1.45,letterSpacing=0;
+    function wash(){ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);for(let i=0;i<3;i++){const x=rnd(350,1650),y=rnd(300,1700),r=rnd(260,620),g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,pick(['rgba(255,215,225,.19)','rgba(198,233,220,.2)','rgba(222,212,255,.18)']));g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}}
+    function petal(r,fill,stretch=1){ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-r*.44,-r*.28,-r*.40,-r*.92,0,-r*stretch);ctx.bezierCurveTo(r*.40,-r*.92,r*.44,-r*.28,0,0);ctx.fillStyle=fill;ctx.fill()}
+    function rosette(x,y,r,p,seed){ctx.save();ctx.translate(x,y);ctx.rotate(rnd(0,6.28));const petals=5+seed%4;for(let i=0;i<petals;i++){ctx.save();ctx.rotate(i*Math.PI*2/petals);const g=ctx.createLinearGradient(0,-r,0,0);g.addColorStop(0,p[0]);g.addColorStop(1,p[1]);petal(r,g,.76+rnd(0,.35));ctx.restore()}ctx.beginPath();ctx.arc(0,0,r*.13,0,Math.PI*2);ctx.fillStyle=p[2];ctx.fill();ctx.restore()}
+    function seedpod(x,y,r,p,angle){ctx.save();ctx.translate(x,y);ctx.rotate(angle);const g=ctx.createLinearGradient(-r,0,r,0);g.addColorStop(0,p[1]);g.addColorStop(.55,p[0]);g.addColorStop(1,p[2]);ctx.beginPath();ctx.moveTo(0,-r);ctx.bezierCurveTo(r*.88,-r*.48,r*.72,r*.78,0,r);ctx.bezierCurveTo(-r*.72,r*.78,-r*.88,-r*.48,0,-r);ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.76)';ctx.lineWidth=Math.max(1,r*.045);ctx.beginPath();ctx.moveTo(0,-r*.72);ctx.quadraticCurveTo(r*.16,0,0,r*.72);ctx.stroke();ctx.restore()}
+    function orbit(x,y,r,p,seed){ctx.save();ctx.translate(x,y);ctx.rotate(rnd(0,6.28));ctx.scale(1,rnd(.48,.8));for(let j=0;j<2+(seed%2);j++){ctx.beginPath();ctx.ellipse(0,0,r*(.55+j*.22),r*(.55+j*.22),0,.1+j*.35,Math.PI*1.7+j*.32);ctx.strokeStyle=j%2?p[2]:p[0];ctx.lineWidth=Math.max(1,r*.045);ctx.globalAlpha=.78;ctx.stroke()}ctx.globalAlpha=1;ctx.beginPath();ctx.arc(0,0,r*.12,0,Math.PI*2);ctx.fillStyle=p[3];ctx.fill();ctx.restore()}
+    function sprig(x,y,r,p,angle){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.strokeStyle=p[2];ctx.lineWidth=Math.max(1,r*.055);ctx.beginPath();ctx.moveTo(0,r);ctx.quadraticCurveTo(r*.12,0,0,-r);ctx.stroke();for(const side of [-1,1]){ctx.save();ctx.translate(0,r*(side<0?.35:-.35));ctx.rotate(side*.88);ctx.scale(.7,.5);petal(ctx,r*.58,p[side<0?0:1],1.05);ctx.restore()}ctx.restore()}
+    function star(x,y,r,p,seed){ctx.save();ctx.translate(x,y);ctx.rotate(rnd(0,6.28));ctx.beginPath();for(let i=0;i<12;i++){const a=i*Math.PI/6,rr=r*(i%2?.2:.86);i?ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):ctx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fillStyle=seed%2?p[0]:p[2];ctx.fill();ctx.beginPath();ctx.arc(0,0,r*.14,0,Math.PI*2);ctx.fillStyle=p[3];ctx.fill();ctx.restore()}
+    function mark(x,y,r,p,seed){const type=seed%5;if(type===0)rosette(x,y,r,p,seed);else if(type===1)seedpod(x,y,r,p,rnd(0,6.28));else if(type===2)orbit(x,y,r,p,seed);else if(type===3)sprig(x,y,r,p,rnd(0,6.28));else star(x,y,r,p,seed)}
+    function wrapLine(chars,fontSize,spacing,maxWidth){ctx.font=`500 ${fontSize}px Arial, sans-serif`;const widths=chars.map(ch=>{const measured=ctx.measureText(ch).width+spacing;return /^\s+$/u.test(ch)?Math.max(fontSize*.22,measured):Math.max(fontSize*.32,Math.min(fontSize*1.35,measured))});const result=[];let start=0;
+      while(start<chars.length){let end=start,width=0,lastSpace=-1;while(end<chars.length&&width+widths[end]<=maxWidth){width+=widths[end];if(/^\s+$/u.test(chars[end]))lastSpace=end;end++}if(end===chars.length){result.push({chars:chars.slice(start,end),width});break}if(lastSpace>=start){result.push({chars:chars.slice(start,lastSpace),width:widths.slice(start,lastSpace).reduce((a,b)=>a+b,0)});start=lastSpace+1;while(start<chars.length&&/^\s+$/u.test(chars[start]))start++}else{if(end===start)end++;result.push({chars:chars.slice(start,end),width:widths.slice(start,end).reduce((a,b)=>a+b,0)});start=end}}
+      return result}
+    function generate(text){wash();if(!text.trim())return;const spacing=letterSpacing,leading=lineHeightFactor,raw=text.replace(/\r\n?/g,'\n').split('\n').map(graphemes);let fontSize=100,lines,lineHeight;
+      do{lines=raw.flatMap(line=>line.length?wrapLine(line,fontSize,spacing,1640):[{chars:[],width:0}]);lineHeight=fontSize*leading;if(lines.length*lineHeight<=1660||fontSize<=28)break;fontSize--}while(true);
+      const top=(H-lines.length*lineHeight)/2,margin=180;let idx=0;
+      lines.forEach((line,row)=>{let x=alignment==='left'?margin:alignment==='right'?W-margin-line.width:(W-line.width)/2;const y=top+row*lineHeight+lineHeight/2;for(const ch of line.chars){ctx.font=`500 ${fontSize}px Arial, sans-serif`;const measured=ctx.measureText(ch).width+spacing,advance=/^\s+$/u.test(ch)?Math.max(fontSize*.22,measured):Math.max(fontSize*.32,Math.min(fontSize*1.35,measured));if(!/^\s+$/u.test(ch)){const cp=ch.codePointAt(0),seed=(cp*2654435761+idx*2246822519+Math.floor(Math.random()*65535))>>>0,s=fontSize*rnd(.32,.44),p=palettes[(cp+idx+Math.floor(Math.random()*palettes.length))%palettes.length];if(seed%5===0){const h=ctx.createRadialGradient(x+advance/2,y,0,x+advance/2,y,s*2.15);h.addColorStop(0,p[0]+'50');h.addColorStop(1,p[0]+'00');ctx.fillStyle=h;ctx.beginPath();ctx.arc(x+advance/2,y,s*2.15,0,Math.PI*2);ctx.fill()}mark(x+advance/2,y+rnd(-fontSize*.08,fontSize*.08),s,p,seed)}x+=advance;idx++}});
+    }
+    function crc32(bytes){let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}return(crc^0xffffffff)>>>0}
+    async function png300ppi(){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG export failed');const src=new Uint8Array(await blob.arrayBuffer());const chunk=new Uint8Array(21),view=new DataView(chunk.buffer);view.setUint32(0,9);chunk.set([0x70,0x48,0x59,0x73],4);view.setUint32(8,11811);view.setUint32(12,11811);chunk[16]=1;view.setUint32(17,crc32(chunk.subarray(4,17)));const out=new Uint8Array(src.length+chunk.length);out.set(src.subarray(0,33),0);out.set(chunk,33);out.set(src.subarray(33),54);return new Blob([out],{type:'image/png'})}
+    function randomizeParagraph(){alignment=pick(['left','center','right']);lineHeightFactor=1+Math.floor(Math.random()*25)*.05;letterSpacing=-3+Math.floor(Math.random()*31)*.5}
+    document.querySelector('#make').addEventListener('click',()=>{randomizeParagraph();generate(input.value)});
+    document.querySelector('#save').addEventListener('click',async()=>{const button=document.querySelector('#save');button.disabled=true;const original=button.textContent;button.textContent='Saving…';try{const blob=await png300ppi(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='soft-signal-2000px-300ppi.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200)}catch(error){console.error(error);alert('Could not save the PNG.')}finally{button.disabled=false;button.textContent=original}});
+    wash();
+  </script>
+</body>
+</html>
