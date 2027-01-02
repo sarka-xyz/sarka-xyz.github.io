@@ -87,7 +87,7 @@ function extractPhotoLayout(markup){
 }
 function sanitizeHTML(markup){
   const parsed = new DOMParser().parseFromString(markup || '', 'text/html');
-  const allowed = new Set(['A','B','STRONG','I','EM','U','P','DIV','BR','UL','OL','LI']);
+  const allowed = new Set(['A','B','STRONG','I','EM','U','P','DIV','BR','UL','OL','LI','IMG']);
   function copy(node){
     if(node.nodeType===Node.TEXT_NODE) return document.createTextNode(node.textContent);
     if(node.nodeType!==Node.ELEMENT_NODE) return document.createDocumentFragment();
@@ -100,6 +100,17 @@ function sanitizeHTML(markup){
           output.setAttribute('href',href.href);
           if(node.hasAttribute('download'))output.setAttribute('download',node.getAttribute('download')||'');
           else if(href.protocol!=='mailto:'){output.setAttribute('target','_blank');output.setAttribute('rel','noopener noreferrer');}
+        }else output=document.createDocumentFragment();
+      }catch{output=document.createDocumentFragment();}
+    }
+    if(node.tagName==='IMG'){
+      try{
+        const src=new URL(node.getAttribute('src')||'',window.location.href);
+        if(src.protocol==='https:'){
+          output.setAttribute('src',src.href);
+          output.setAttribute('alt',node.getAttribute('alt')||'');
+          output.className='inline-entry-image';
+          output.loading='lazy';
         }else output=document.createDocumentFragment();
       }catch{output=document.createDocumentFragment();}
     }
@@ -236,7 +247,7 @@ async function savePost(publish){
   const formatted=sanitizeHTML(editor.innerHTML);
   const audioUrl=form.elements.audio_url.value.trim();
   if(audioUrl){try{const parsed=new URL(audioUrl);if(parsed.protocol!=='https:')throw new Error('https');}catch{showMessage($('#post-message'),'Use a direct HTTPS audio link.','error');return;}}
-  if(!editor.innerText.trim()){showMessage($('#post-message'),'Please write an entry first.','error');return;}
+  if(!editor.innerText.trim()&&!editor.querySelector('img')){showMessage($('#post-message'),'Please write an entry first.','error');return;}
   const captions=[form.elements.image_caption.value.trim(),form.elements.image_caption_2.value.trim()];const audioMarker=audioUrl?`[[FEYMI_AUDIO:${encodeURIComponent(audioUrl)}]]`:'';const captionMarker=captions.some(Boolean)?`[[FEYMI_CAPTIONS:${encodeURIComponent(JSON.stringify(captions))}]]`:'';const layouts=[{x:Number(form.elements.image_x.value),y:Number(form.elements.image_y.value),size:Number(form.elements.image_size.value)},{x:Number(form.elements.image_2_x.value),y:Number(form.elements.image_2_y.value),size:Number(form.elements.image_2_size.value)}];const layoutMarker=layouts.some(layout=>layout.x!==0||layout.y!==0||layout.size!==100)?`[[FEYMI_LAYOUT:${encodeURIComponent(JSON.stringify(layouts))}]]`:'';let postNumber=activePostNumber;
   if(publish&&!postNumber){
     const {data:publishedEntries,error:numberError}=await supabase.from('journal_posts').select('id,body,created_at,is_published').eq('is_published',true);
@@ -290,6 +301,33 @@ $('#add-link').addEventListener('click',()=>{
   if(!['http:','https:','mailto:'].includes(parsed.protocol)){showMessage($('#post-message'),'Enter a valid web link or email link.','error');return;}
   editor.focus();document.execCommand('createLink',false,parsed.href);
   showMessage($('#post-message'),'Link added.','success');
+});
+$('#add-inline-image').addEventListener('mousedown',event=>event.preventDefault());
+$('#add-inline-image').addEventListener('click',()=>{
+  const selection=window.getSelection();
+  const savedRange=selection&&selection.rangeCount&&editor.contains(selection.anchorNode)?selection.getRangeAt(0).cloneRange():null;
+  const input=window.prompt('Paste a direct HTTPS image or GIF link:');
+  if(!input)return;
+  const value=input.trim();
+  let parsed;
+  try{parsed=new URL(/^https:\/\//i.test(value)?value:`https://${value}`);}catch{showMessage($('#post-message'),'Enter a valid HTTPS image link.','error');return;}
+  if(parsed.protocol!=='https:'){showMessage($('#post-message'),'Use an HTTPS image link.','error');return;}
+  const image=document.createElement('img');
+  image.src=parsed.href;
+  image.alt='';
+  image.className='inline-entry-image';
+  editor.focus();
+  if(savedRange){
+    selection.removeAllRanges();
+    selection.addRange(savedRange);
+    savedRange.deleteContents();
+    savedRange.insertNode(image);
+    savedRange.setStartAfter(image);
+    savedRange.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(savedRange);
+  }else editor.append(image);
+  showMessage($('#post-message'),'Image added to the entry.','success');
 });
 $('#add-download-link').addEventListener('mousedown',event=>event.preventDefault());
 $('#add-download-link').addEventListener('click',()=>{
